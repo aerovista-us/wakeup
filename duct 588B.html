@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Noir Uplift • Player</title>
+  <style>
+    :root{
+      --bg:#07080b;
+      --card:#0c0f16cc;
+      --ink:#e9e9ef;
+      --muted:#a7a9b7;
+      --line:#1f2433;
+      --shadow: 0 10px 40px #00000066;
+      --radius: 18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      color:var(--ink);
+      font-family:var(--sans);
+      background:
+        radial-gradient(1200px 700px at 20% 10%, #2b2f4a33 0%, transparent 55%),
+        radial-gradient(900px 600px at 80% 35%, #2b4a3a26 0%, transparent 55%),
+        radial-gradient(800px 800px at 50% 90%, #2a214a22 0%, transparent 60%),
+        linear-gradient(180deg, #05060a 0%, #07080b 60%, #05060a 100%);
+      overflow-x:hidden;
+    }
+    .grain::before{
+      content:"";
+      position:fixed; inset:-60px;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.20'/%3E%3C/svg%3E");
+      opacity:.15;
+      pointer-events:none;
+      mix-blend-mode:overlay;
+      animation: drift 10s linear infinite;
+      transform: translate3d(0,0,0);
+    }
+    @keyframes drift{
+      0%{transform:translate3d(-10px,-10px,0)}
+      50%{transform:translate3d(10px,8px,0)}
+      100%{transform:translate3d(-10px,-10px,0)}
+    }
+
+    .wrap{max-width:980px;margin:0 auto;padding:26px 14px 44px;}
+    header{display:flex;justify-content:space-between;gap:14px;margin-bottom:14px;align-items:flex-start}
+    h1{
+      margin:0;
+      font-weight:780;
+      letter-spacing:.2px;
+      font-size:clamp(18px, 3vw, 28px);
+      text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 18px #000;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    .sub{color:var(--muted);font-size:13px;line-height:1.35;max-width:72ch;}
+    .chiprow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+    .chip{
+      font-family:var(--mono);
+      font-size:12px;
+      color:#cfd3e6;
+      background:#0c0f16b3;
+      border:1px solid var(--line);
+      padding:6px 10px;
+      border-radius:999px;
+      box-shadow: inset 0 0 0 1px #ffffff08;
+    }
+
+    .panel{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+    .viz{position:relative;min-height:340px;}
+    .viz canvas{
+      width:100%;height:360px;display:block;
+      background:
+        radial-gradient(900px 320px at 30% 20%, #ffffff10 0%, transparent 55%),
+        linear-gradient(180deg, #070a11 0%, #07080b 100%);
+    }
+    .hud{position:absolute;inset:0;pointer-events:none;}
+    .hud svg{width:100%;height:100%}
+    .scan{opacity:.11;animation:scan 4.4s linear infinite;transform-origin:center;}
+    @keyframes scan{0%{transform:translateY(-20%)}100%{transform:translateY(120%)}}
+    .blink{opacity:.55;animation:blink 2.6s ease-in-out infinite;}
+    @keyframes blink{0%,100%{opacity:.25}50%{opacity:.85}}
+
+    .statusbar{
+      position:absolute;left:14px;right:14px;bottom:14px;
+      display:flex;justify-content:space-between;gap:10px;
+      padding:10px 12px;border-radius:14px;
+      background:#07080bd6;border:1px solid #1e2230;
+      box-shadow: inset 0 0 0 1px #ffffff08;
+      font-family:var(--mono);font-size:12px;color:#cfd3e6;
+      backdrop-filter: blur(6px);
+    }
+    .muted{color:#9aa0b8}
+    .pill{padding:2px 8px;border-radius:999px;border:1px solid #252a3b;background:#0c0f16cc;white-space:nowrap;}
+
+    .player{padding:14px;display:flex;flex-direction:column;gap:12px;}
+    .meta{
+      display:flex;flex-direction:column;gap:6px;
+      padding:12px;border-radius:14px;
+      border:1px solid #24293a;background:#080a10;
+    }
+    .tracktitle{
+      font-weight:820;letter-spacing:.2px;
+      text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    }
+    .tracksub{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px;font-family:var(--mono);}
+    .tracksub span{
+      border:1px solid #22283a;background:#0c0f16cc;
+      padding:4px 8px;border-radius:999px;color:#cfd3e6;
+      box-shadow: inset 0 0 0 1px #ffffff08;
+    }
+    .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+    .btn{
+      appearance:none;border:1px solid #252a3b;background:#0c0f16;color:var(--ink);
+      border-radius:14px;padding:10px 12px;cursor:pointer;font-weight:750;letter-spacing:.2px;
+      box-shadow: inset 0 0 0 1px #ffffff08;
+      transition: transform .06s ease, border-color .15s ease, background .15s ease;
+      user-select:none;
+    }
+    .btn:hover{border-color:#35405a}
+    .btn:active{transform:translateY(1px)}
+    .btn.primary{background: linear-gradient(180deg, #131a2b 0%, #0c0f16 100%);border-color:#37405c;}
+    .btn.ghost{background:transparent}
+    .btn.danger{border-color:#4b2630}
+    .spacer{flex:1}
+
+    .seek{width:100%;display:flex;align-items:center;gap:10px;}
+    input[type="range"]{width:100%;accent-color:#c7d2fe;}
+    .time{font-family:var(--mono);font-size:12px;color:#cfd3e6;white-space:nowrap;min-width:96px;text-align:right;}
+
+    .playlist{display:flex;flex-direction:column;gap:8px;margin-top:2px;}
+    .item{
+      display:flex;align-items:center;gap:10px;
+      padding:10px 10px;border-radius:14px;border:1px solid #23283a;background:#0a0c12;
+      cursor:pointer;transition:border-color .15s ease, transform .06s ease;user-select:none;
+    }
+    .item:hover{border-color:#34405a}
+    .item:active{transform:translateY(1px)}
+    .item.active{
+      border-color:#5663a6;
+      background: linear-gradient(180deg, #121a2c 0%, #0a0c12 100%);
+      box-shadow: inset 0 0 0 1px #ffffff12;
+    }
+    .dot{width:10px;height:10px;border-radius:999px;background:#ffffff22;border:1px solid #ffffff1a;box-shadow:0 0 0 3px #00000040;flex:0 0 auto;}
+    .item.active .dot{background:#c7d2feaa;border-color:#c7d2fe66;box-shadow:0 0 0 3px #00000040, 0 0 18px #c7d2fe33;}
+    .name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:760;
+      text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000;}
+    .len{font-family:var(--mono);font-size:12px;color:#aeb3c9;white-space:nowrap;}
+
+    .footer{margin-top:14px;color:#9aa0b8;font-size:12px;font-family:var(--mono);opacity:.85;display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+    .kbd{padding:2px 7px;border-radius:10px;border:1px solid #2a2f42;background:#0c0f16;box-shadow: inset 0 0 0 1px #ffffff08;color:#cfd3e6;}
+    .warn{color:#ffd6d6}
+  </style>
+</head>
+
+<body class="grain">
+  <div class="wrap">
+    <header>
+      <div style="min-width:0">
+        <h1>Win the First Minute • Noir Uplift</h1>
+        <div class="sub">
+          Single-file player + visualizer. Drop your MP3 next to this HTML, update the filename in <span style="font-family:var(--mono)">TRACKS</span>, and publish.
+        </div>
+        <div class="chiprow">
+          <div class="chip">92 BPM · dust break</div>
+          <div class="chip">call center shift energy</div>
+          <div class="chip">quiet confidence</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Visualizer -->
+      <section class="panel viz" aria-label="Visualizer panel">
+        <canvas id="scope" width="1400" height="560"></canvas>
+
+        <div class="hud" aria-hidden="true">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            <rect x="1.5" y="1.5" width="97" height="97" rx="3" ry="3" fill="none" stroke="#ffffff22" stroke-width="0.6"/>
+            <rect x="3.2" y="3.2" width="93.6" height="93.6" rx="2.5" ry="2.5" fill="none" stroke="#ffffff14" stroke-width="0.5"/>
+            <path d="M6 14V6h8" fill="none" stroke="#ffffff22" stroke-width="0.8"/>
+            <path d="M94 14V6h-8" fill="none" stroke="#ffffff22" stroke-width="0.8"/>
+            <path d="M6 86v8h8" fill="none" stroke="#ffffff22" stroke-width="0.8"/>
+            <path d="M94 86v8h-8" fill="none" stroke="#ffffff22" stroke-width="0.8"/>
+            <rect class="scan" x="2.5" y="0" width="95" height="8" fill="#c7d2fe"/>
+            <text x="6" y="10" font-size="3.2" fill="#cfd3e6" opacity=".7" font-family="ui-monospace,monospace">ROOM TONE / STEADY HANDS</text>
+            <text x="6" y="95" font-size="3.2" fill="#cfd3e6" opacity=".55" font-family="ui-monospace,monospace">MODE: ONE CALL AT A TIME</text>
+            <circle class="blink" cx="93" cy="8" r="1.2" fill="#c7d2fe"/>
+          </svg>
+        </div>
+
+        <div class="statusbar">
+          <div><span class="muted">TRACK</span> <span id="hudTrack">—</span></div>
+          <div class="pill" id="hudState">STOPPED</div>
+          <div><span class="muted">LEVEL</span> <span id="hudLevel">0%</span></div>
+        </div>
+      </section>
+
+      <!-- Player -->
+      <section class="panel player" aria-label="Player panel">
+        <div class="meta">
+          <div class="tracktitle" id="nowTitle">—</div>
+          <div class="tracksub">
+            <span id="nowTagA">CALL CENTER SHIFT</span>
+            <span id="nowTagB">STEADY VOICE</span>
+            <span id="nowTagC">WIN THE FIRST MINUTE</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn primary" id="btnPlay">Play</button>
+          <button class="btn" id="btnPrev" title="Previous (←)">Prev</button>
+          <button class="btn" id="btnNext" title="Next (→)">Next</button>
+          <button class="btn ghost" id="btnLoop" title="Loop (L)">Loop: Off</button>
+          <div class="spacer"></div>
+          <button class="btn danger" id="btnStop">Stop</button>
+        </div>
+
+        <div class="seek">
+          <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" />
+          <div class="time"><span id="tNow">0:00</span> / <span id="tDur">0:00</span></div>
+        </div>
+
+        <div class="row" style="gap:12px">
+          <label style="display:flex;align-items:center;gap:10px;flex:1;min-width:240px">
+            <span style="font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap">VOLUME</span>
+            <input id="vol" type="range" min="0" max="1" value="0.9" step="0.01" aria-label="Volume" />
+          </label>
+
+          <label style="display:flex;align-items:center;gap:10px;flex:1;min-width:240px">
+            <span style="font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap">TONE</span>
+            <input id="tone" type="range" min="0" max="1" value="0.50" step="0.01" aria-label="Tone" />
+          </label>
+        </div>
+
+        <div class="row">
+          <button class="btn" id="btnLoad">Load local file…</button>
+          <input id="file" type="file" accept="audio/*" style="display:none" />
+          <span id="msg" style="font-family:var(--mono);font-size:12px;color:var(--muted)"></span>
+        </div>
+
+        <div class="playlist" id="playlist" aria-label="Playlist"></div>
+
+        <div class="footer">
+          <span><span class="kbd">Space</span> play/pause</span>
+          <span><span class="kbd">←</span>/<span class="kbd">→</span> prev/next</span>
+          <span><span class="kbd">L</span> loop</span>
+          <span class="warn">Autoplay is blocked until you press Play once.</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ---- Playlist (EDIT THIS) ----
+    // Put your MP3 in the same folder as this HTML and set src to the filename.
+    const TRACKS = [
+      {
+        title: "Win the First Minute",
+        src: "win_the_first_minute.mp3",
+        tags:["CALL CENTER SHIFT","ONE CALL AT A TIME","QUIET CONFIDENCE"]
+      }
+    ];
+
+    const el = (id)=>document.getElementById(id);
+    const scope = el("scope");
+    const ctx = scope.getContext("2d", { alpha:false });
+
+    const btnPlay = el("btnPlay");
+    const btnPrev = el("btnPrev");
+    const btnNext = el("btnNext");
+    const btnStop = el("btnStop");
+    const btnLoop = el("btnLoop");
+
+    const seek = el("seek");
+    const vol = el("vol");
+    const tone = el("tone");
+
+    const nowTitle = el("nowTitle");
+    const nowTagA = el("nowTagA");
+    const nowTagB = el("nowTagB");
+    const nowTagC = el("nowTagC");
+
+    const tNow = el("tNow");
+    const tDur = el("tDur");
+
+    const hudTrack = el("hudTrack");
+    const hudState = el("hudState");
+    const hudLevel = el("hudLevel");
+
+    const list = el("playlist");
+    const msg = el("msg");
+    const btnLoad = el("btnLoad");
+    const file = el("file");
+
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.crossOrigin = "anonymous";
+
+    let ac, srcNode, gainNode, analyser, filterNode, data, raf;
+    let isLoop = false;
+    let idx = 0;
+    let seeking = false;
+    let lastDraw = 0;
+
+    function fmtTime(s){
+      if(!isFinite(s) || s < 0) return "0:00";
+      const m = Math.floor(s/60);
+      const r = Math.floor(s%60);
+      return `${m}:${String(r).padStart(2,"0")}`;
+    }
+
+    function ensureContext(){
+      if(ac) return;
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      srcNode = ac.createMediaElementSource(audio);
+
+      // Noir tone: lowpass with adjustable "Tone" slider
+      filterNode = ac.createBiquadFilter();
+      filterNode.type = "lowpass";
+      filterNode.frequency.value = 13000;
+      filterNode.Q.value = 0.6;
+
+      gainNode = ac.createGain();
+      gainNode.gain.value = parseFloat(vol.value);
+
+      analyser = ac.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.86;
+      data = new Uint8Array(analyser.frequencyBinCount);
+
+      srcNode.connect(filterNode);
+      filterNode.connect(gainNode);
+      gainNode.connect(analyser);
+      analyser.connect(ac.destination);
+
+      if(ac.state === "suspended") ac.resume();
+    }
+
+    function setTone(v){
+      if(!filterNode) return;
+      const min = 1500, max = 17000;
+      const hz = min + (max - min) * Math.pow(v, 1.7);
+      filterNode.frequency.setTargetAtTime(hz, ac.currentTime, 0.015);
+      filterNode.Q.setTargetAtTime(0.55 + (1 - v)*0.65, ac.currentTime, 0.015);
+    }
+
+    function setVolume(v){
+      if(!gainNode) return;
+      gainNode.gain.setTargetAtTime(v, ac.currentTime, 0.015);
+    }
+
+    function buildPlaylist(){
+      list.innerHTML = "";
+      TRACKS.forEach((t, i)=>{
+        const row = document.createElement("div");
+        row.className = "item" + (i === idx ? " active" : "");
+        row.dataset.i = String(i);
+
+        const dot = document.createElement("div");
+        dot.className = "dot";
+
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = t.title;
+
+        const len = document.createElement("div");
+        len.className = "len";
+        len.textContent = "—";
+
+        row.appendChild(dot);
+        row.appendChild(name);
+        row.appendChild(len);
+
+        row.addEventListener("click", ()=> loadTrack(i, true));
+        list.appendChild(row);
+      });
+    }
+
+    function setActiveRow(){
+      [...list.querySelectorAll(".item")].forEach((n)=>{
+        n.classList.toggle("active", Number(n.dataset.i) === idx);
+      });
+    }
+
+    function setNowMeta(t){
+      nowTitle.textContent = t?.title ?? "—";
+      const tags = t?.tags ?? ["—","—","—"];
+      nowTagA.textContent = tags[0] ?? "—";
+      nowTagB.textContent = tags[1] ?? "—";
+      nowTagC.textContent = tags[2] ?? "—";
+      hudTrack.textContent = t?.title ?? "—";
+    }
+
+    function setStateLabel(){
+      if(audio.paused){
+        hudState.textContent = audio.currentTime > 0 ? "PAUSED" : "STOPPED";
+      } else {
+        hudState.textContent = "PLAYING";
+      }
+      btnPlay.textContent = audio.paused ? "Play" : "Pause";
+    }
+
+    async function loadTrack(i, autoplay=false){
+      idx = (i + TRACKS.length) % TRACKS.length;
+      setActiveRow();
+      setNowMeta(TRACKS[idx]);
+      msg.textContent = "";
+
+      tNow.textContent = "0:00";
+      tDur.textContent = "0:00";
+      seek.value = "0";
+
+      audio.src = TRACKS[idx].src;
+
+      try{
+        await new Promise((res, rej)=>{
+          const onOk = ()=>{ cleanup(); res(); };
+          const onErr = ()=>{ cleanup(); rej(new Error("Audio failed to load (check filename/path).")); };
+          const cleanup = ()=>{
+            audio.removeEventListener("loadedmetadata", onOk);
+            audio.removeEventListener("error", onErr);
+          };
+          audio.addEventListener("loadedmetadata", onOk, { once:true });
+          audio.addEventListener("error", onErr, { once:true });
+          audio.load();
+        });
+
+        tDur.textContent = fmtTime(audio.duration);
+
+        if(autoplay) await play();
+        else setStateLabel();
+      }catch(e){
+        msg.innerHTML = `<span class="warn">${e.message}</span>`;
+        setStateLabel();
+      }
+    }
+
+    async function play(){
+      ensureContext();
+      setTone(parseFloat(tone.value));
+      setVolume(parseFloat(vol.value));
+
+      try{
+        if(ac.state === "suspended") await ac.resume();
+        await audio.play();
+        setStateLabel();
+        startViz();
+      }catch(e){
+        msg.innerHTML = `<span class="warn">Press Play again (browser blocked autoplay).</span>`;
+        setStateLabel();
+      }
+    }
+
+    function pause(){ audio.pause(); setStateLabel(); }
+    function stop(){ audio.pause(); audio.currentTime = 0; setStateLabel(); }
+
+    function toggleLoop(){
+      isLoop = !isLoop;
+      audio.loop = isLoop;
+      btnLoop.textContent = "Loop: " + (isLoop ? "On" : "Off");
+    }
+
+    audio.addEventListener("timeupdate", ()=>{
+      if(seeking) return;
+      const d = audio.duration || 0;
+      const c = audio.currentTime || 0;
+      tNow.textContent = fmtTime(c);
+      if(d > 0) seek.value = String(Math.floor((c/d) * 1000));
+    });
+
+    audio.addEventListener("loadedmetadata", ()=>{ tDur.textContent = fmtTime(audio.duration); });
+    audio.addEventListener("ended", ()=>{ if(!isLoop) next(true); });
+
+    seek.addEventListener("input", ()=>{
+      seeking = true;
+      const d = audio.duration || 0;
+      if(d > 0){
+        const target = (parseInt(seek.value,10) / 1000) * d;
+        tNow.textContent = fmtTime(target);
+      }
+    });
+
+    seek.addEventListener("change", ()=>{
+      const d = audio.duration || 0;
+      if(d > 0){
+        const target = (parseInt(seek.value,10) / 1000) * d;
+        audio.currentTime = target;
+      }
+      seeking = false;
+    });
+
+    vol.addEventListener("input", ()=> setVolume(parseFloat(vol.value)));
+    tone.addEventListener("input", ()=> setTone(parseFloat(tone.value)));
+
+    btnPlay.addEventListener("click", async ()=>{ if(audio.paused) await play(); else pause(); });
+    btnStop.addEventListener("click", stop);
+    btnPrev.addEventListener("click", ()=> prev(true));
+    btnNext.addEventListener("click", ()=> next(true));
+    btnLoop.addEventListener("click", toggleLoop);
+
+    function prev(autoplay=false){ loadTrack(idx - 1, autoplay); }
+    function next(autoplay=false){ loadTrack(idx + 1, autoplay); }
+
+    // Local file load
+    btnLoad.addEventListener("click", ()=> file.click());
+    file.addEventListener("change", async ()=>{
+      const f = file.files?.[0];
+      if(!f) return;
+      const url = URL.createObjectURL(f);
+      msg.textContent = "Loaded local file.";
+      setNowMeta({ title: f.name, tags:["LOCAL FILE","NOIR UPLIFT","READY"] });
+      audio.src = url;
+      try{ await play(); }catch{}
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e)=>{
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if(tag === "input" || tag === "textarea") return;
+
+      if(e.code === "Space"){
+        e.preventDefault();
+        if(audio.paused) play(); else pause();
+      }
+      if(e.key === "ArrowLeft") prev(true);
+      if(e.key === "ArrowRight") next(true);
+      if(e.key?.toLowerCase() === "l") toggleLoop();
+    });
+
+    // Visualizer
+    function startViz(){
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(draw);
+    }
+
+    function draw(ts){
+      raf = requestAnimationFrame(draw);
+      if(!analyser) return;
+      if(ts - lastDraw < 16) return;
+      lastDraw = ts;
+
+      analyser.getByteFrequencyData(data);
+
+      const w = scope.width, h = scope.height;
+      ctx.fillStyle = "#07080b";
+      ctx.fillRect(0,0,w,h);
+
+      // Level
+      let sum = 0;
+      for(let i=0;i<data.length;i++) sum += data[i];
+      const avg = sum / data.length;
+      const level = Math.min(100, Math.max(0, (avg/255)*130));
+      hudLevel.textContent = `${Math.round(level)}%`;
+
+      // Glow fog
+      ctx.globalAlpha = 0.10;
+      ctx.fillStyle = "#c7d2fe";
+      const fog = (avg/255);
+      ctx.beginPath();
+      ctx.ellipse(w*0.35, h*0.50, w*(0.18+fog*0.11), h*(0.25+fog*0.20), 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Bars
+      const bins = 130;
+      const step = Math.floor(data.length / bins);
+      const barW = w / bins;
+      const baseY = h*0.82;
+
+      for(let i=0;i<bins;i++){
+        const v = data[i*step] / 255;
+        const barH = v * (h*0.55);
+
+        ctx.globalAlpha = 0.35 + v*0.55;
+        ctx.fillStyle = "#e9e9ef";
+        ctx.fillRect(i*barW, baseY - barH, Math.max(1, barW-1.5), barH);
+
+        ctx.globalAlpha = 0.10 + v*0.25;
+        ctx.fillRect(i*barW, baseY + 6, Math.max(1, barW-1.5), barH*0.22);
+      }
+      ctx.globalAlpha = 1;
+
+      // Ghost line
+      ctx.strokeStyle = "#cfd3e6";
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      const mid = h*0.36;
+      for(let x=0; x<w; x+=10){
+        const ii = Math.floor((x/w) * (data.length-1));
+        const vv = (data[ii]/255);
+        const y = mid + (vv-0.5) * (h*0.25);
+        if(x === 0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+
+      // Scanline shimmer
+      ctx.globalAlpha = 0.08;
+      ctx.fillStyle = "#ffffff";
+      for(let y=0; y<h; y+=6) ctx.fillRect(0, y, w, 1);
+      ctx.globalAlpha = 1;
+
+      setStateLabel();
+    }
+
+    // Init
+    buildPlaylist();
+    loadTrack(0, false);
+    btnLoop.textContent = "Loop: Off";
+    msg.textContent = "Update TRACKS[0].src to your MP3 filename.";
+  </script>
+</body>
+</html>
